@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Northern Blades V6.0 — Live Command Center</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Inter', sans-serif;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Neon Colors */
+        .text-neon-green { color: #39ff14; text-shadow: 0 0 5px rgba(57,255,20,0.4); }
+        .text-neon-yellow { color: #facc15; text-shadow: 0 0 5px rgba(250,204,21,0.4); }
+        .text-neon-red { color: #ff3333; text-shadow: 0 0 5px rgba(255,51,51,0.4); }
+        .text-neon-cyan { color: #00ffff; text-shadow: 0 0 5px rgba(0,255,255,0.4); }
+        .text-neon-orange { color: #ff9900; text-shadow: 0 0 5px rgba(255,153,0,0.4); }
+
+        .bg-glass {
+            background: rgba(22, 27, 34, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* State Badges */
+        .state-IDLE { background: #30363d; color: #fff; }
+        .state-BASE_GREEN { background: rgba(57, 255, 20, 0.2); color: #39ff14; border: 1px solid #39ff14; }
+        .state-EXTENSION { background: rgba(0, 255, 255, 0.2); color: #00ffff; border: 1px solid #00ffff; }
+        .state-LOOKAHEAD { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #c084fc; }
+        .state-YELLOW { background: rgba(250, 204, 21, 0.2); color: #facc15; border: 1px solid #facc15; }
+        .state-DYNAMIC_RED { background: rgba(255, 51, 51, 0.2); color: #ff3333; border: 1px solid #ff3333; }
+        .state-HYSTERESIS { background: rgba(153, 0, 0, 0.4); color: #ff6666; border: 1px solid #ff3333; box-shadow: inset 0 0 15px rgba(255,0,0,0.5); }
+
+        .progress-bar-bg { background: #21262d; border-radius: 4px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; transition: width 0.3s ease; }
+
+        /* Traffic Light styling */
+        .light { width: 40px; height: 40px; border-radius: 50%; opacity: 0.2; margin: 0 auto; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .light.red.active { background: #ff3333; opacity: 1; box-shadow: 0 0 20px #ff3333; }
+        .light.yellow.active { background: #facc15; opacity: 1; box-shadow: 0 0 20px #facc15; }
+        .light.green.active { background: #39ff14; opacity: 1; box-shadow: 0 0 20px #39ff14; }
+
+        .log-container {
+            max-height: 160px;
+            overflow-y: auto;
+        }
+        .log-entry { border-left: 2px solid #30363d; margin-bottom: 2px; padding-left: 6px; font-size: 0.75rem; }
+        .log-entry:hover { background: rgba(255,255,255,0.05); }
+
+        /* Custom Scrollbar for horizontal feed */
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #0d1117; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
+
+        /* Pre-Green Pulse */
+        @keyframes preGreenPulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(250,204,21,0.7); }
+            50% { opacity: 0.5; box-shadow: 0 0 2px rgba(250,204,21,0.2); }
+        }
+        .pre-green-badge { animation: preGreenPulse 0.8s ease-in-out infinite; }
+    </style>
+</head>
+<body class="p-2 h-screen flex flex-col overflow-hidden">    <!-- Header -->
+    <header class="flex justify-between items-center mb-2">
+        <div>
+            <h1 class="text-2xl font-extrabold tracking-tight">NORTHERN BLADES <span class="text-neon-cyan">V6.1</span></h1>
+            <p class="text-gray-500 text-xs">T-8 Batch Dispatcher &amp; Intersection Gating Command Center</p>
+        </div>
+        <div class="flex items-center gap-6">
+            <!-- Pipeline Latency Widget -->
+            <div class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1 font-mono text-xs flex gap-4">
+                <span class="text-gray-500">⚡ YOLO:</span><span id="lat-yolo" class="text-neon-cyan">--ms</span>
+                <span class="text-gray-500">BEV:</span><span id="lat-bev" class="text-neon-orange">--ms</span>
+                <span class="text-gray-500">ENG:</span><span id="lat-eng" class="text-neon-green">--ms</span>
+            </div>
+            <div class="flex flex-col items-end">
+                <div class="flex items-center space-x-2">
+                    <div id="ws-status" class="w-2 h-2 rounded-full bg-red-500"></div>
+                    <span class="font-mono text-xs" id="ws-text">Connecting...</span>
+                </div>
+                <div class="font-mono text-xs text-gray-400 mt-1">Tick: <span id="tick-count" class="text-white">0</span></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-grow min-h-0">
+        
+        <!-- Left Col: State Machine & 5th Camera -->
+        <div class="flex flex-col space-y-2 min-h-0">
+            <!-- Master State Card -->
+            <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800">
+                <div class="flex items-center justify-between mb-1">
+                    <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Engine State</h2>
+                    <!-- Pre-Green Get Ready Indicator -->
+                    <div id="pre-green-hint" class="hidden items-center gap-2 bg-yellow-900/40 border border-yellow-500 rounded-lg px-2 py-1">
+                        <span class="text-yellow-400 text-xs font-bold pre-green-badge">🟡 GET READY</span>
+                        <span id="pre-green-lane" class="text-white text-xs font-bold">--</span>
+                    </div>
+                </div>
+                <div id="engine-state-badge" class="px-3 py-1 rounded-lg font-bold text-lg inline-block state-IDLE mb-2 transition-all duration-300">
+                    IDLE
+                </div>
+                
+                <div class="mt-1">
+                    <div class="text-xs text-gray-400 uppercase mb-0">Status Message</div>
+                    <div id="status-msg" class="font-mono text-xs text-neon-yellow truncate">Awaiting telemetry...</div>
+                </div>
+
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div>
+                        <div class="text-xs text-gray-400 uppercase mb-0">Active Green</div>
+                        <div id="active-green" class="text-xl font-bold">--</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-400 uppercase mb-0">Green Timer</div>
+                        <div class="text-xl font-bold mono"><span id="green-timer">0</span>s</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-400 uppercase mb-0">Total Elapsed</div>
+                        <div class="text-sm font-bold mono text-gray-300"><span id="total-green">0</span>s / 120s</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-gray-400 uppercase mb-0">Extensions</div>
+                        <div class="text-sm font-bold mono text-neon-cyan" id="ext-count">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- God's Eye (5th Camera) -->
+            <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800">
+                <div class="flex justify-between items-center mb-1">
+                    <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">5th Camera (God's Eye)</h2>
+                    <span id="cam-status" class="px-2 py-0.5 bg-green-900 text-green-400 text-xs rounded border border-green-700">ONLINE</span>
+                </div>
+                <div class="flex items-end space-x-2 mb-1">
+                    <div class="text-2xl font-bold mono" id="box-density">0%</div>
+                    <div class="text-xs text-gray-400 pb-1">Occupancy</div>
+                </div>
+                <div class="progress-bar-bg h-3 mt-1 relative">
+                    <div id="box-bar" class="progress-bar-fill bg-green-500" style="width: 0%"></div>
+                    <div class="absolute top-0 bottom-0 border-l border-yellow-500" style="left: 75%"></div>
+                    <div class="absolute top-0 bottom-0 border-l border-red-500" style="left: 95%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500 mt-0.5">
+                    <span>0%</span>
+                    <span class="text-yellow-500">75% Release</span>
+                    <span class="text-red-500">95% Gridlock</span>
+                </div>
+            </div>
+            
+            <!-- Traffic Light Visualizer -->
+            <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800 flex justify-around">
+                <div class="text-center">
+                    <div class="text-xs text-gray-400 mb-1">North</div>
+                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
+                        <div id="light-n-r" class="light red active" style="width:28px;height:28px"></div>
+                        <div id="light-n-y" class="light yellow" style="width:28px;height:28px"></div>
+                        <div id="light-n-g" class="light green" style="width:28px;height:28px"></div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <div class="text-xs text-gray-400 mb-1">South</div>
+                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
+                        <div id="light-s-r" class="light red active" style="width:28px;height:28px"></div>
+                        <div id="light-s-y" class="light yellow" style="width:28px;height:28px"></div>
+                        <div id="light-s-g" class="light green" style="width:28px;height:28px"></div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <div class="text-xs text-gray-400 mb-1">East</div>
+                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
+                        <div id="light-e-r" class="light red active" style="width:28px;height:28px"></div>
+                        <div id="light-e-y" class="light yellow" style="width:28px;height:28px"></div>
+                        <div id="light-e-g" class="light green" style="width:28px;height:28px"></div>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <div class="text-xs text-gray-400 mb-1">West</div>
+                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
+                        <div id="light-w-r" class="light red active" style="width:28px;height:28px"></div>
+                        <div id="light-w-y" class="light yellow" style="width:28px;height:28px"></div>
+                        <div id="light-w-g" class="light green" style="width:28px;height:28px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Col: Live Feeds & Physics -->
+        <div class="flex flex-col space-y-2 min-h-0">
+            <!-- Live Cameras -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
+                <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">
+                    <span>Live YOLO Vision</span>
+                    <span class="text-xs text-neon-cyan animate-pulse">● REC</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-1">
+                    <div class="relative">
+                        <img id="cam-north" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="North" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">North</div>
+                    </div>
+                    <div class="relative">
+                        <img id="cam-south" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="South" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">South</div>
+                    </div>
+                    <div class="relative">
+                        <img id="cam-east" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="East" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">East</div>
+                    </div>
+                    <div class="relative">
+                        <img id="cam-west" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="West" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">West</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Physics Leaderboard -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col flex-grow min-h-0">
+                <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Physics Leaderboard (P = N × T)</h2>
+            
+            <div class="space-y-1 overflow-y-auto flex-grow" id="lanes-container">
+                <!-- Injected via JS -->
+            </div>
+            
+            <div class="mt-1 pt-1 border-t border-gray-800">
+                <h3 class="text-xs text-gray-500 uppercase mb-1">Recent Green Phases</h3>
+                <div class="bg-gray-900 rounded p-1 font-mono text-xs max-h-20 overflow-y-auto" id="history-log">
+                    <table class="w-full text-left">
+                        <thead><tr class="text-gray-500 border-b border-gray-800"><th class="pb-1">Lane</th><th class="pb-1">Base</th><th class="pb-1">Exts</th><th class="pb-1">Total</th></tr></thead>
+                        <tbody id="history-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- Right Col: Decision Log -->
+        <div class="flex flex-col space-y-2 min-h-0">
+            <!-- Transparency Card -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
+                <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Engine Math &amp; Transparency</h2>
+                <div class="space-y-2">
+                    <div class="border-l-2 border-neon-cyan pl-2">
+                        <div class="text-xs text-gray-500 uppercase">Pressure Matrix</div>
+                        <div class="font-mono text-xs">P = N% × T(sec) — Highest P wins</div>
+                    </div>
+                    <div class="border-l-2 border-neon-green pl-2">
+                        <div class="text-xs text-gray-500 uppercase">Base Green</div>
+                        <div class="font-mono text-xs">MAX(20, Accordion(N%))</div>
+                        <div class="font-mono text-xs text-neon-green" id="math-base-eval">Waiting...</div>
+                    </div>
+                    <div class="border-l-2 border-neon-orange pl-2">
+                        <div class="text-xs text-gray-500 uppercase">Extension Rule</div>
+                        <div class="font-mono text-xs">IF N &gt; 15% AND Exts &lt; 1 THEN +8s</div>
+                        <div class="font-mono text-xs text-neon-orange" id="math-ext-eval">Active N: --%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Decision Log -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col flex-grow min-h-0">
+                <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Engine Decision Stream</h2>
+                <div class="bg-gray-900 rounded p-2 font-mono text-xs flex-grow log-container border border-gray-800 overflow-y-auto" id="decision-log">
+                    <!-- Injected via JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bottom Row: Evidence Trail (compact) -->
+    <div class="mt-2 bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">
+            <span>Evidence Trail</span>
+            <span class="text-xs text-gray-500">Active Lane snapshots. Max 40.</span>
+        </h2>
+        <div id="frame-history-log" class="flex overflow-x-auto space-x-2 pb-1 custom-scrollbar" style="height:90px">
+            <!-- JS inserts cards here -->
+        </div>
+    </div>
+
+    <script>
+        const wsUrl = `ws://localhost:8000/ws/telemetry`;
+        let ws;
+
+        const ui = {
+            wsStatus: document.getElementById('ws-status'),
+            wsText: document.getElementById('ws-text'),
+            tick: document.getElementById('tick-count'),
+            stateBadge: document.getElementById('engine-state-badge'),
+            statusMsg: document.getElementById('status-msg'),
+            activeGreen: document.getElementById('active-green'),
+            greenTimer: document.getElementById('green-timer'),
+            totalGreen: document.getElementById('total-green'),
+            extCount: document.getElementById('ext-count'),
+            boxDensity: document.getElementById('box-density'),
+            boxBar: document.getElementById('box-bar'),
+            camStatus: document.getElementById('cam-status'),
+            lanesContainer: document.getElementById('lanes-container'),
+            decisionLog: document.getElementById('decision-log'),
+            historyBody: document.getElementById('history-body'),
+            frameHistoryLog: document.getElementById('frame-history-log'),
+            latYolo: document.getElementById('lat-yolo'),
+            latBev: document.getElementById('lat-bev'),
+            latEng: document.getElementById('lat-eng'),
+            preGreenHint: document.getElementById('pre-green-hint'),
+            preGreenLane: document.getElementById('pre-green-lane'),
+        };
+
+        function connect() {
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = () => {
+                ui.wsStatus.className = "w-3 h-3 rounded-full bg-green-500 animate-pulse";
+                ui.wsText.innerText = "Connected";
+                ui.wsText.className = "font-mono text-sm text-green-400";
+            };
+            
+            ws.onclose = () => {
+                ui.wsStatus.className = "w-3 h-3 rounded-full bg-red-500";
+                ui.wsText.innerText = "Disconnected - Retrying...";
+                ui.wsText.className = "font-mono text-sm text-red-400";
+                setTimeout(connect, 2000);
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                updateUI(data);
+            };
+        }
+
+        function updateUI(data) {
+            // Header stats
+            if(data.tick) ui.tick.innerText = data.tick;
+            
+            // Master State
+            ui.stateBadge.innerText = data.state;
+            ui.stateBadge.className = `px-3 py-1 rounded-lg font-bold text-lg inline-block state-${data.state} mb-2 transition-all duration-300`;
+            ui.statusMsg.innerText = data.system_health.status_message || "";
+
+            // Pre-Green Hint (shown during YELLOW and LOOKAHEAD)
+            const nextG = data.next_green;
+            const isHinting = nextG && (data.state === 'YELLOW' || data.state === 'LOOKAHEAD');
+            if (isHinting) {
+                ui.preGreenHint.className = 'flex items-center gap-2 bg-yellow-900/40 border border-yellow-500 rounded-lg px-2 py-1';
+                ui.preGreenLane.innerText = nextG + ' → 🟢';
+            } else {
+                ui.preGreenHint.className = 'hidden';
+            }
+
+            // Latency telemetry
+            if (data.latency) {
+                ui.latYolo.innerText = data.latency.yolo_ms + 'ms';
+                ui.latBev.innerText  = data.latency.bev_ms  + 'ms';
+                ui.latEng.innerText  = data.latency.engine_ms + 'ms';
+            }
+            
+            // Green tracking
+            if (data.active_green) {
+                ui.activeGreen.innerText = data.active_green;
+                ui.activeGreen.className = "text-2xl font-bold text-neon-green";
+            } else {
+                ui.activeGreen.innerText = "ALL RED";
+                ui.activeGreen.className = "text-2xl font-bold text-neon-red";
+            }
+            ui.greenTimer.innerText = data.green_timer;
+            ui.totalGreen.innerText = data.total_green_elapsed;
+            ui.extCount.innerText = data.extension_count;
+
+            // Box Density
+            let bd = data.box_density || 0;
+            ui.boxDensity.innerText = `${bd.toFixed(0)}%`;
+            ui.boxBar.style.width = `${bd}%`;
+            
+            if (bd >= 95) {
+                ui.boxBar.className = "progress-bar-fill bg-red-500";
+                ui.boxDensity.className = "text-4xl font-bold mono text-neon-red";
+            } else if (bd >= 75) {
+                ui.boxBar.className = "progress-bar-fill bg-yellow-500";
+                ui.boxDensity.className = "text-4xl font-bold mono text-neon-yellow";
+            } else {
+                ui.boxBar.className = "progress-bar-fill bg-green-500";
+                ui.boxDensity.className = "text-4xl font-bold mono text-neon-green";
+            }
+
+            if (data.box_camera_ok) {
+                ui.camStatus.innerText = "ONLINE";
+                ui.camStatus.className = "px-2 py-1 bg-green-900 text-green-400 text-xs rounded border border-green-700";
+            } else {
+                ui.camStatus.innerText = "DEGRADED";
+                ui.camStatus.className = "px-2 py-1 bg-red-900 text-red-400 text-xs rounded border border-red-700 animate-pulse";
+            }
+
+            // Traffic Lights
+            let activeG = data.active_green;
+            let isYellow = data.state === "STATE_YELLOW" || data.state === "YELLOW";
+            
+            ["North", "South", "East", "West"].forEach(lane => {
+                let prefix = lane.charAt(0).toLowerCase();
+                let r = document.getElementById(`light-${prefix}-r`);
+                let y = document.getElementById(`light-${prefix}-y`);
+                let g = document.getElementById(`light-${prefix}-g`);
+                
+                r.classList.remove('active');
+                y.classList.remove('active');
+                g.classList.remove('active');
+                
+                if (activeG === lane) {
+                    if (isYellow) {
+                        y.classList.add('active');
+                    } else {
+                        g.classList.add('active');
+                    }
+                } else {
+                    r.classList.add('active');
+                }
+            });
+
+            // Lanes Leaderboard
+            let lanesHtml = "";
+            if (data.scores) {
+                // Sort by P score desc
+                let sortedLanes = Object.entries(data.scores).sort((a, b) => b[1].P - a[1].P);
+                
+                for (let [lane, sc] of sortedLanes) {
+                    let isActive = (lane === activeG);
+                    let borderClass = isActive ? "border-green-500 bg-green-900/20" : "border-gray-700 bg-gray-800/50";
+                    let titleClass = isActive ? "text-neon-green font-bold" : "text-gray-300";
+                    
+                    let exitWarn = sc.exit > 85 ? `<span class="bg-red-500 text-white px-1 text-xs rounded ml-2 animate-pulse">EXIT JAM</span>` : '';
+                    
+                    lanesHtml += `
+                        <div class="border ${borderClass} rounded-lg p-3">
+                            <div class="flex justify-between items-center mb-2">
+                                <div class="${titleClass}">${lane} ${isActive ? '🟢' : ''} ${exitWarn}</div>
+                                <div class="font-mono text-sm text-gray-400">P = <span class="${isActive ? 'text-neon-green' : 'text-white'}">${sc.P.toFixed(0)}</span></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-sm font-mono">
+                                <div><span class="text-gray-500">N (Dens) </span> <span class="text-neon-cyan">${sc.N.toFixed(0)}%</span></div>
+                                <div><span class="text-gray-500">T (Wait) </span> <span class="${sc.T > 60 ? 'text-neon-orange' : 'text-white'}">${sc.T.toFixed(0)}s</span></div>
+                            </div>
+                            <div class="mt-2 progress-bar-bg h-1.5 w-full">
+                                <div class="progress-bar-fill ${isActive ? 'bg-green-500' : 'bg-cyan-500'}" style="width: ${sc.N}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+                ui.lanesContainer.innerHTML = lanesHtml;
+            }
+
+            // History
+            if (data.green_history && data.green_history.length > 0) {
+                let hHtml = "";
+                // Reverse to show newest at top
+                [...data.green_history].reverse().forEach(h => {
+                    hHtml += `<tr class="border-b border-gray-800/50">
+                        <td class="py-1 text-gray-300">${h.lane}</td>
+                        <td class="text-gray-400">${h.base}s</td>
+                        <td class="text-cyan-400">${h.extensions}</td>
+                        <td class="text-green-400">${h.total}s</td>
+                    </tr>`;
+                });
+                ui.historyBody.innerHTML = hHtml;
+            }
+
+            // Decision Log
+            if (data.decision_log) {
+                let logHtml = "";
+                [...data.decision_log].reverse().forEach(log => {
+                    logHtml += `<div class="log-entry">
+                        <span class="text-gray-500 mr-2">[T:${log.tick}]</span> 
+                        <span class="text-gray-300">${log.msg}</span>
+                    </div>`;
+                });
+                ui.decisionLog.innerHTML = logHtml;
+            }
+
+            // Math Evaluations
+            if (activeG && data.lanes[activeG]) {
+                let actN = data.lanes[activeG].N;
+                let calc = Math.max(20, Math.min(60, actN * 0.6)).toFixed(0);
+                document.getElementById('math-base-eval').innerText = `Active ${activeG}: MAX(20, ${actN.toFixed(0)} × 0.6) = ${calc}s`;
+                let extStatus = (actN > 15) ? (data.extension_count < 1 ? "ELIGIBLE (+8s)" : "DENIED (Max 1 reached)") : "DENIED (N≤15%)";
+                document.getElementById('math-ext-eval').innerText = `Active N: ${actN.toFixed(0)}% → Ext Status: ${extStatus}`;
+            } else {
+                document.getElementById('math-base-eval').innerText = "All Red (No calculation)";
+                document.getElementById('math-ext-eval').innerText = "Active N: --%";
+            }
+
+            // Live Camera Frames
+            if (data.frames) {
+                if(data.frames.North) document.getElementById('cam-north').src = "data:image/jpeg;base64," + data.frames.North;
+                if(data.frames.South) document.getElementById('cam-south').src = "data:image/jpeg;base64," + data.frames.South;
+                if(data.frames.East) document.getElementById('cam-east').src = "data:image/jpeg;base64," + data.frames.East;
+                if(data.frames.West) document.getElementById('cam-west').src = "data:image/jpeg;base64," + data.frames.West;
+                
+                // Add to Evidence Trail
+                let timestamp = new Date().toLocaleTimeString();
+                let activeCam = activeG ? data.frames[activeG] : (data.frames.North || null); // Default to North if All Red
+                let activeLabel = activeG ? `${activeG} 🟢` : "All Red (North Cam)";
+                
+                if(activeCam) {
+                    let N = activeG && data.lanes[activeG] ? data.lanes[activeG].N.toFixed(0) : "0";
+                    
+                    let card = document.createElement('div');
+                    card.className = "flex-none w-48 bg-gray-900 border border-gray-700 rounded-lg p-2 flex flex-col shadow-lg";
+                    card.innerHTML = `
+                        <div class="flex justify-between w-full mb-1">
+                            <span class="text-[10px] text-gray-400">[T:${data.tick || 0}]</span>
+                            <span class="text-[10px] text-neon-cyan">${timestamp}</span>
+                        </div>
+                        <img src="data:image/jpeg;base64,${activeCam}" class="w-full aspect-video object-cover rounded border border-gray-600 mb-1">
+                        <div class="w-full text-center text-[11px] font-bold text-gray-300">${activeLabel} N:${N}%</div>
+                    `;
+                    ui.frameHistoryLog.prepend(card);
+                    
+                    // Cap the history
+                    while (ui.frameHistoryLog.children.length > 40) {
+                        ui.frameHistoryLog.removeChild(ui.frameHistoryLog.lastChild);
+                    }
+                }
+            }
+        }
+
+        connect();
+    </script>
+</body>
+</html>

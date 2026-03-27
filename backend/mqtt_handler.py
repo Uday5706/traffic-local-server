@@ -24,15 +24,6 @@ TOPICS = [
     ("intersection/box", 0), # 5th Camera (God's Eye) box density
 ]
 
-# ──────────────────────────────────────────────────────────────────
-#  GEOFENCE CORRIDORS
-#  Each approach funnel is a rectangular polygon extending 500m
-#  from the intersection center.  Coordinates are in GPS decimal
-#  degrees (lat, lon).  For the MVP / demo, we use pixel-space
-#  or simplified meter offsets from the intersection center.
-# ──────────────────────────────────────────────────────────────────
-
-# Intersection center (example: generic Delhi coordinates)
 CENTER_LAT = 28.6139
 CENTER_LON = 77.2090
 
@@ -230,3 +221,4 @@ def _handle_siren(engine, payload):
         any_amb = any(d["amb_dist"] is not None for d in engine.lanes.values())
         if not any_amb:
             engine.trigger_all_red_buffer(reason="Acoustic siren detected — holding intersection")
+

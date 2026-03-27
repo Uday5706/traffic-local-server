@@ -319,29 +319,20 @@ def run_all_lanes():
     ROOT = os.path.dirname(SCRIPT_DIR)
     test_dir = os.path.join(ROOT, "testimages")
 
-    # Default lane-to-image mapping
+    # Lane ID → expected frame image mapping
     lane_images = {
-        "North": None,
-        "South": None,
-        "East":  None,
-        "West":  None,
+        "001": os.path.join(test_dir, "north_frame1.jpg"),
+        "002": os.path.join(test_dir, "south_frame1.jpg"),
+        "003": os.path.join(test_dir, "east_frame1.jpg"),
+        "004": os.path.join(test_dir, "west_frame1.jpg"),
     }
-
-    # Try to find images in testimages/
-    if os.path.exists(test_dir):
-        files = sorted(os.listdir(test_dir))
-        image_files = [f for f in files if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp', '.bmp'))]
-        lanes = ["North", "South", "East", "West"]
-        for i, lane in enumerate(lanes):
-            if i < len(image_files):
-                lane_images[lane] = os.path.join(test_dir, image_files[i])
 
     print(f"\n{'='*60}")
     print(f"  NORTHERN BLADES — ROI CONFIGURATOR")
     print(f"{'='*60}")
-    print(f"\n  Found images in {test_dir}:")
+    print(f"\n  Lane to image mapping:")
     for lane, img in lane_images.items():
-        status = os.path.basename(img) if img else "NOT FOUND"
+        status = os.path.basename(img) if os.path.exists(img) else "NOT FOUND"
         print(f"    {lane}: {status}")
 
     print(f"\n  You will draw 3 zones per lane:")
@@ -351,14 +342,14 @@ def run_all_lanes():
     print(f"\n  Controls: Click=point | N=next zone | U=undo | R=reset | S=save | Q=skip\n")
 
     for lane, img_path in lane_images.items():
-        if img_path and os.path.exists(img_path):
+        if os.path.exists(img_path):
             print(f"\n{'─'*60}")
-            print(f"  Starting {lane} lane ({os.path.basename(img_path)})...")
+            print(f"  Starting Lane {lane} ({os.path.basename(img_path)})...")
             print(f"{'─'*60}")
             configurator = ROIConfigurator(img_path, lane)
             configurator.run()
         else:
-            print(f"\n[SKIP] {lane} — no image found")
+            print(f"\n[SKIP] {lane} — image not found: {img_path}")
 
     print(f"\n{'='*60}")
     print(f"  ROI CONFIG COMPLETE")

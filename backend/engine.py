@@ -1,39 +1,8 @@
-"""
-Northern Blades V6.0 — T-8 Batch Dispatcher & Intersection Gating Engine
-=========================================================================
-A state-machine-based traffic controller that replaces the hyper-reactive
-millisecond loop with an 8-second Batch Dispatch cycle.
 
-States
-------
-STATE_IDLE          → No Green active. Evaluate lanes and pick a winner.
-STATE_BASE_GREEN    → Active Green ticking down the 20s base phase.
-STATE_EXTENSION     → Every 8s: if inflow still high, add +8s (up to MAX_GREEN).
-STATE_LOOKAHEAD     → Timer at T-5: lock in the "Next Winner".
-STATE_YELLOW        → Timer at T-3: transition phase; 5th camera box check.
-STATE_DYNAMIC_RED   → Box occupied? Hold All-Red until clear (15s ghost cap).
-STATE_HYSTERESIS    → Box_Density > 95%: absolute freeze until < 75%.
-
-Key V6.0 Features
-------------------
-• Base + Extension Rule (solves camera Hose-vs-Tank range problem)
-• 5th Camera "God's Eye" Intersection Gating (box_density)
-• 95→75% Hysteresis with Stored Thermodynamic Pressure
-• Anti-Starvation Override (Rank 2) ONLY after Rank 0 physics check
-• Ghost Track Failsafe (15s max Dynamic Red)
-• Graceful Degradation on 5th camera failure
-• Anti-Bully 120s MAX_GREEN hard cap
-"""
 
 import math
 import time
 
-
-# ═══════════════════════════════════════════════════════════════════
-#  CONSTANTS
-# ═══════════════════════════════════════════════════════════════════
-
-# ── States ────────────────────────────────────────────────────────
 STATE_IDLE          = "IDLE"
 STATE_BASE_GREEN    = "BASE_GREEN"
 STATE_EXTENSION     = "EXTENSION"
@@ -44,9 +13,9 @@ STATE_ROUND_ROBIN_FLUSH = "ROUND_ROBIN_FLUSH"
 
 
 class TrafficEngine:
-    # ── Exponential Math Constants ─────────────────────────────
-    MIN_GREEN     = 15        # Minimum green duration (seconds)
-    MAX_GREEN     = 60        # Maximum base green duration (seconds)
+  
+    MIN_GREEN     = 15      
+    MAX_GREEN     = 60        
 
     # ── T-8 Dispatcher ────────────────────────────────────────────
     DISPATCH_INTERVAL = 8     # Seconds between extension evaluations
@@ -72,13 +41,13 @@ class TrafficEngine:
     #  INIT
     # ==============================================================
 
-    def __init__(self):
-        self.lanes = {
-            "North": self._new_lane(),
-            "South": self._new_lane(),
-            "East":  self._new_lane(),
-            "West":  self._new_lane(),
-        }
+    def __init__(self, intersection_id="INT-ITO-01", lane_ids=None):
+        self.intersection_id = intersection_id
+        if lane_ids is None:
+            # Fallback for sandbox compatibility
+            lane_ids = ["North", "South", "East", "West"]
+            
+        self.lanes = {l: self._new_lane() for l in lane_ids}
 
         # ── 5th Camera (God's Eye) ────────────────────────────────
         self.box_density = 0.0          # Current box occupancy %
@@ -103,6 +72,9 @@ class TrafficEngine:
         # ── Decision Log (last 30 events) ─────────────────────────
         self.decision_log = []
         self.green_history = []          # [{lane, base, extensions, total, start_tick}]
+        
+        # ── Holistic Cloud Reporter Metrics ───────────────────────
+        self.events_gridlock_triggers = 0
 
         # ── System Health ─────────────────────────────────────────
         self.system = {
@@ -113,10 +85,24 @@ class TrafficEngine:
             "status_message": "V6.0 Engine Initializing...",
         }
 
+        # ── Cloud Reporter (MCD Sync) ─────────────────────────────
+        try:
+            from cloud_reporter import CloudReporter
+            self.reporter = CloudReporter(self)
+            self.reporter.start()
+        except ImportError:
+            try:
+                from backend.cloud_reporter import CloudReporter
+                self.reporter = CloudReporter(self)
+                self.reporter.start()
+            except ImportError:
+                self.reporter = None
+                print("[Warning] CloudReporter not found, running locally only.")
+
     @staticmethod
     def _new_lane():
         return {
-            "N": 0, "T": 0, "exit": 0,
+            "N": 0, "T": 0, "exit": 0, "exit_total": 0,
             "amb_dist": None, "amb_speed": 0, "vip": False,
             "edges": {}, "velocity": 0,
         }
@@ -157,6 +143,11 @@ class TrafficEngine:
         timers, and advances the state machine.
         """
         self.tick_count += 1
+
+        # ── Event-Driven Cloud Triggers ───────────────────────────
+        if self.tick_count % 30 == 0 and hasattr(self, "reporter") and self.reporter:
+            # 30-Second Hardware Pings
+            self.reporter.publish_health()
 
         # ── Always tick Wait Time (T) for non-green lanes ─────────
         # During HYSTERESIS, ALL lanes accumulate T (Stored Pressure)
@@ -200,6 +191,7 @@ class TrafficEngine:
         # ── Rank 0: Intersection Gating (5th Camera) ─────────────
         if self.box_camera_ok and self.box_density >= self.BOX_BLOCK_THRESHOLD:
             self.state = STATE_DYNAMIC_RED
+            self.events_gridlock_triggers += 1
             self.active_green = None
             self.dynamic_red_timer = 0
             self._log(f"GRIDLOCK: Box={self.box_density:.0f}% → DYNAMIC RED freeze")
@@ -237,6 +229,8 @@ class TrafficEngine:
         self.system["status_message"] = (
             f"GREEN {winner}: Base={base}s (N={self.lanes[winner]['N']:.0f}%)"
         )
+        if hasattr(self, "reporter") and self.reporter:
+            self.reporter.publish_state("STATE_IDLE_TO_GREEN")
 
     # ── STATE_BASE_GREEN ──────────────────────────────────────────
 
@@ -338,6 +332,7 @@ class TrafficEngine:
         if self.yellow_timer <= 0:
             if self.box_camera_ok and self.box_density >= self.BOX_BLOCK_THRESHOLD:
                 self.state = STATE_DYNAMIC_RED
+                self.events_gridlock_triggers += 1
                 self.dynamic_red_timer = 0
                 self.active_green = None
                 self._log(f"RED TRIGGER: Box blocked (Density={self.box_density:.0f}%) — REASON: Intersection occupied ≥{self.BOX_BLOCK_THRESHOLD}% → All-Red Hold")
@@ -470,6 +465,8 @@ class TrafficEngine:
         self.system["status_message"] = (
             f"GREEN {winner}: Base={base}s (N={self.lanes[winner]['N']:.0f}%)"
         )
+        if hasattr(self, "reporter") and self.reporter:
+            self.reporter.publish_state("NORMAL_PHASE_CHANGE")
 
     def _check_box_spike(self):
         """(Deprecated) Former Hysteresis mid-green block"""
@@ -567,6 +564,7 @@ class TrafficEngine:
         if lane in self.lanes:
             self.lanes[lane]["N"] = payload.get("primary", 0) + payload.get("spill", 0)
             self.lanes[lane]["exit"] = payload.get("exit", 0)
+            self.lanes[lane]["exit_total"] += payload.get("exit", 0)
             self.lanes[lane]["velocity"] = payload.get("velocity", 0)
             self.lanes[lane]["edges"] = payload.get("edges", {})
 

@@ -40,13 +40,13 @@
         .progress-bar-fill { height: 100%; transition: width 0.3s ease; }
 
         /* Traffic Light styling */
-        .light { width: 40px; height: 40px; border-radius: 50%; opacity: 0.2; margin: 0 auto; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
-        .light.red.active { background: #ff3333; opacity: 1; box-shadow: 0 0 20px #ff3333; }
-        .light.yellow.active { background: #facc15; opacity: 1; box-shadow: 0 0 20px #facc15; }
-        .light.green.active { background: #39ff14; opacity: 1; box-shadow: 0 0 20px #39ff14; }
+        .light { width: 22px; height: 22px; border-radius: 50%; opacity: 0.2; margin: 0 auto; box-shadow: inset 0 0 6px rgba(0,0,0,0.5); }
+        .light.red.active { background: #ff3333; opacity: 1; box-shadow: 0 0 12px #ff3333; }
+        .light.yellow.active { background: #facc15; opacity: 1; box-shadow: 0 0 12px #facc15; }
+        .light.green.active { background: #39ff14; opacity: 1; box-shadow: 0 0 12px #39ff14; }
 
         .log-container {
-            max-height: 160px;
+            max-height: 140px;
             overflow-y: auto;
         }
         .log-entry { border-left: 2px solid #30363d; margin-bottom: 2px; padding-left: 6px; font-size: 0.75rem; }
@@ -64,9 +64,47 @@
             50% { opacity: 0.5; box-shadow: 0 0 2px rgba(250,204,21,0.2); }
         }
         .pre-green-badge { animation: preGreenPulse 0.8s ease-in-out infinite; }
+
+        /* EVP Ambulance Card */
+        @keyframes sirenPulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(255,51,51,0.5), inset 0 0 8px rgba(255,51,51,0.1); }
+            50% { box-shadow: 0 0 25px rgba(255,51,51,0.8), inset 0 0 15px rgba(255,51,51,0.2); }
+        }
+        @keyframes sirenText {
+            0%, 100% { text-shadow: 0 0 8px rgba(255,51,51,0.6); }
+            50% { text-shadow: 0 0 20px rgba(255,51,51,1), 0 0 40px rgba(255,0,0,0.5); }
+        }
+        .evp-btn {
+            background: linear-gradient(135deg, #991b1b, #dc2626);
+            border: 1px solid #ef4444;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .evp-btn:hover {
+            background: linear-gradient(135deg, #b91c1c, #ef4444);
+            box-shadow: 0 0 20px rgba(255,51,51,0.5);
+            transform: translateY(-1px);
+        }
+        .evp-btn:active { transform: translateY(0); }
+        .evp-btn:disabled {
+            background: #374151;
+            border-color: #4b5563;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .evp-btn:disabled:hover { box-shadow: none; transform: none; }
+        .evp-active-card { animation: sirenPulse 1s ease-in-out infinite; }
+        .evp-active-text { animation: sirenText 1s ease-in-out infinite; }
+        .evp-progress-track { background: #1f2937; border-radius: 6px; overflow: hidden; position: relative; }
+        .evp-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e);
+            transition: width 0.8s ease;
+            border-radius: 6px;
+        }
     </style>
 </head>
-<body class="p-2 h-screen flex flex-col overflow-hidden">    <!-- Header -->
+<body class="p-2 min-h-screen flex flex-col">    <!-- Header -->
     <header class="flex justify-between items-center mb-2">
         <div>
             <h1 class="text-2xl font-extrabold tracking-tight">NORTHERN BLADES <span class="text-neon-cyan">V6.1</span></h1>
@@ -89,10 +127,10 @@
         </div>
     </header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-grow min-h-0">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 flex-grow">
         
-        <!-- Left Col: State Machine & 5th Camera -->
-        <div class="flex flex-col space-y-2 min-h-0">
+        <!-- Left Col: State Machine, 5th Camera, Lights, EVP -->
+        <div class="flex flex-col space-y-2">
             <!-- Master State Card -->
             <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800">
                 <div class="flex items-center justify-between mb-1">
@@ -132,67 +170,109 @@
                 </div>
             </div>
 
-            <!-- God's Eye (5th Camera) -->
-            <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800">
+            <!-- God's Eye (5th Camera) — Compact -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
                 <div class="flex justify-between items-center mb-1">
                     <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">5th Camera (God's Eye)</h2>
                     <span id="cam-status" class="px-2 py-0.5 bg-green-900 text-green-400 text-xs rounded border border-green-700">ONLINE</span>
                 </div>
-                <div class="flex items-end space-x-2 mb-1">
-                    <div class="text-2xl font-bold mono" id="box-density">0%</div>
-                    <div class="text-xs text-gray-400 pb-1">Occupancy</div>
-                </div>
-                <div class="progress-bar-bg h-3 mt-1 relative">
-                    <div id="box-bar" class="progress-bar-fill bg-green-500" style="width: 0%"></div>
-                    <div class="absolute top-0 bottom-0 border-l border-yellow-500" style="left: 75%"></div>
-                    <div class="absolute top-0 bottom-0 border-l border-red-500" style="left: 95%"></div>
-                </div>
-                <div class="flex justify-between text-xs text-gray-500 mt-0.5">
-                    <span>0%</span>
-                    <span class="text-yellow-500">75% Release</span>
-                    <span class="text-red-500">95% Gridlock</span>
+                <div class="flex items-center gap-3">
+                    <div class="text-xl font-bold mono" id="box-density">0%</div>
+                    <div class="flex-1">
+                        <div class="progress-bar-bg h-2.5 relative">
+                            <div id="box-bar" class="progress-bar-fill bg-green-500" style="width: 0%"></div>
+                            <div class="absolute top-0 bottom-0 border-l border-yellow-500" style="left: 75%"></div>
+                            <div class="absolute top-0 bottom-0 border-l border-red-500" style="left: 95%"></div>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-gray-500 mt-0.5">
+                            <span>0%</span>
+                            <span class="text-yellow-500">75%</span>
+                            <span class="text-red-500">95%</span>
+                        </div>
+                    </div>
                 </div>
             </div>
             
-            <!-- Traffic Light Visualizer -->
-            <div class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800 flex justify-around">
+            <!-- Traffic Lights — Compact Inline -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex justify-around items-center">
                 <div class="text-center">
-                    <div class="text-xs text-gray-400 mb-1">North</div>
-                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
-                        <div id="light-n-r" class="light red active" style="width:28px;height:28px"></div>
-                        <div id="light-n-y" class="light yellow" style="width:28px;height:28px"></div>
-                        <div id="light-n-g" class="light green" style="width:28px;height:28px"></div>
+                    <div class="text-[10px] text-gray-500 mb-0.5">001</div>
+                    <div class="bg-gray-900 p-1 rounded-lg inline-flex flex-col gap-0.5 border border-gray-700">
+                        <div id="light-01-r" class="light red active"></div>
+                        <div id="light-01-y" class="light yellow"></div>
+                        <div id="light-01-g" class="light green"></div>
                     </div>
                 </div>
                 <div class="text-center">
-                    <div class="text-xs text-gray-400 mb-1">South</div>
-                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
-                        <div id="light-s-r" class="light red active" style="width:28px;height:28px"></div>
-                        <div id="light-s-y" class="light yellow" style="width:28px;height:28px"></div>
-                        <div id="light-s-g" class="light green" style="width:28px;height:28px"></div>
+                    <div class="text-[10px] text-gray-500 mb-0.5">002</div>
+                    <div class="bg-gray-900 p-1 rounded-lg inline-flex flex-col gap-0.5 border border-gray-700">
+                        <div id="light-02-r" class="light red active"></div>
+                        <div id="light-02-y" class="light yellow"></div>
+                        <div id="light-02-g" class="light green"></div>
                     </div>
                 </div>
                 <div class="text-center">
-                    <div class="text-xs text-gray-400 mb-1">East</div>
-                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
-                        <div id="light-e-r" class="light red active" style="width:28px;height:28px"></div>
-                        <div id="light-e-y" class="light yellow" style="width:28px;height:28px"></div>
-                        <div id="light-e-g" class="light green" style="width:28px;height:28px"></div>
+                    <div class="text-[10px] text-gray-500 mb-0.5">003</div>
+                    <div class="bg-gray-900 p-1 rounded-lg inline-flex flex-col gap-0.5 border border-gray-700">
+                        <div id="light-03-r" class="light red active"></div>
+                        <div id="light-03-y" class="light yellow"></div>
+                        <div id="light-03-g" class="light green"></div>
                     </div>
                 </div>
                 <div class="text-center">
-                    <div class="text-xs text-gray-400 mb-1">West</div>
-                    <div class="bg-gray-900 p-1.5 rounded-lg inline-block border border-gray-700 space-y-1">
-                        <div id="light-w-r" class="light red active" style="width:28px;height:28px"></div>
-                        <div id="light-w-y" class="light yellow" style="width:28px;height:28px"></div>
-                        <div id="light-w-g" class="light green" style="width:28px;height:28px"></div>
+                    <div class="text-[10px] text-gray-500 mb-0.5">004</div>
+                    <div class="bg-gray-900 p-1 rounded-lg inline-flex flex-col gap-0.5 border border-gray-700">
+                        <div id="light-04-r" class="light red active"></div>
+                        <div id="light-04-y" class="light yellow"></div>
+                        <div id="light-04-g" class="light green"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EVP Control Panel -->
+            <div id="evp-card" class="bg-glass rounded-xl p-3 shadow-lg border border-gray-800">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">🚨 EVP Control</h2>
+                    <span id="evp-status-badge" class="px-2 py-0.5 bg-gray-800 text-gray-400 text-xs rounded border border-gray-700">STANDBY</span>
+                </div>
+                <!-- Dispatch Controls -->
+                <div id="evp-controls" class="space-y-2">
+                    <div class="flex gap-2">
+                        <select id="evp-lane-select" class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-white font-mono focus:border-red-500 focus:outline-none">
+                            <option value="284501-01">CAM-001 (Lane 01)</option>
+                            <option value="284501-02">CAM-002 (Lane 02)</option>
+                            <option value="284501-03">CAM-003 (Lane 03)</option>
+                            <option value="284501-04">CAM-004 (Lane 04)</option>
+                        </select>
+                    </div>
+                    <button id="evp-dispatch-btn" onclick="dispatchAmbulance()" class="evp-btn w-full text-white font-bold py-2 rounded-lg text-sm tracking-wide">
+                        🚨 DISPATCH AMBULANCE
+                    </button>
+                </div>
+                <!-- Active Sim Display -->
+                <div id="evp-sim-display" class="hidden mt-2 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-400">Target Lane</span>
+                        <span id="evp-sim-lane" class="text-xs font-bold text-red-400 font-mono">--</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-400">Distance</span>
+                        <span id="evp-sim-dist" class="text-sm font-bold text-neon-orange font-mono">--m</span>
+                    </div>
+                    <div class="evp-progress-track h-2">
+                        <div id="evp-sim-bar" class="evp-progress-fill" style="width:0%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 font-mono">
+                        <span>500m</span>
+                        <span id="evp-sim-step" class="text-gray-400">0/30</span>
+                        <span>0m</span>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Middle Col: Live Feeds & Physics -->
-        <div class="flex flex-col space-y-2 min-h-0">
+        <div class="flex flex-col space-y-2">
             <!-- Live Cameras -->
             <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
                 <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">
@@ -201,26 +281,26 @@
                 </h2>
                 <div class="grid grid-cols-2 gap-1">
                     <div class="relative">
-                        <img id="cam-north" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="North" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">North</div>
+                        <img id="cam-01" class="w-full rounded border border-gray-700 aspect-video object-cover bg-gray-900" alt="CAM-001" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">CAM-001</div>
                     </div>
                     <div class="relative">
-                        <img id="cam-south" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="South" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">South</div>
+                        <img id="cam-02" class="w-full rounded border border-gray-700 aspect-video object-cover bg-gray-900" alt="CAM-002" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">CAM-002</div>
                     </div>
                     <div class="relative">
-                        <img id="cam-east" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="East" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">East</div>
+                        <img id="cam-03" class="w-full rounded border border-gray-700 aspect-video object-cover bg-gray-900" alt="CAM-003" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">CAM-003</div>
                     </div>
                     <div class="relative">
-                        <img id="cam-west" class="w-full rounded border border-gray-700 aspect-video object-cover" alt="West" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">West</div>
+                        <img id="cam-04" class="w-full rounded border border-gray-700 aspect-video object-cover bg-gray-900" alt="CAM-004" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                        <div class="absolute top-1 left-1 bg-black/70 text-xs px-1 rounded text-white">CAM-004</div>
                     </div>
                 </div>
             </div>
 
             <!-- Physics Leaderboard -->
-            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col flex-grow min-h-0">
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col">
                 <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Physics Leaderboard (P = N × T)</h2>
             
             <div class="space-y-1 overflow-y-auto flex-grow" id="lanes-container">
@@ -240,7 +320,7 @@
         </div>
 
         <!-- Right Col: Decision Log -->
-        <div class="flex flex-col space-y-2 min-h-0">
+        <div class="flex flex-col space-y-2">
             <!-- Transparency Card -->
             <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
                 <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Engine Math &amp; Transparency</h2>
@@ -263,28 +343,44 @@
             </div>
 
             <!-- Decision Log -->
-            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col flex-grow min-h-0">
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800 flex flex-col">
                 <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Engine Decision Stream</h2>
-                <div class="bg-gray-900 rounded p-2 font-mono text-xs flex-grow log-container border border-gray-800 overflow-y-auto" id="decision-log">
+                <div class="bg-gray-900 rounded p-2 font-mono text-xs log-container border border-gray-800 overflow-y-auto" id="decision-log">
                     <!-- Injected via JS -->
+                </div>
+            </div>
+
+            <!-- Evidence Trail (relocated here) -->
+            <div class="bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
+                <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">
+                    <span>Evidence Trail</span>
+                    <span class="text-xs text-gray-500">Max 40</span>
+                </h2>
+                <div id="frame-history-log" class="flex overflow-x-auto space-x-2 pb-1 custom-scrollbar" style="height:80px">
+                    <!-- JS inserts cards here -->
                 </div>
             </div>
         </div>
 
     </div>
 
-    <!-- Bottom Row: Evidence Trail (compact) -->
-    <div class="mt-2 bg-glass rounded-xl p-2 shadow-lg border border-gray-800">
-        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex justify-between">
-            <span>Evidence Trail</span>
-            <span class="text-xs text-gray-500">Active Lane snapshots. Max 40.</span>
-        </h2>
-        <div id="frame-history-log" class="flex overflow-x-auto space-x-2 pb-1 custom-scrollbar" style="height:90px">
-            <!-- JS inserts cards here -->
-        </div>
-    </div>
-
     <script>
+        // ── Cloud Lane ID → Camera Label Mapping ─────────────────────
+        const LANE_IDS = ["284501-01", "284501-02", "284501-03", "284501-04"];
+        const LANE_LABELS = {
+            "284501-01": "CAM-001",
+            "284501-02": "CAM-002",
+            "284501-03": "CAM-003",
+            "284501-04": "CAM-004",
+        };
+        // Suffix for traffic light element IDs
+        const LANE_LIGHT_SUFFIX = {
+            "284501-01": "01",
+            "284501-02": "02",
+            "284501-03": "03",
+            "284501-04": "04",
+        };
+
         const wsUrl = `ws://localhost:8000/ws/telemetry`;
         let ws;
 
@@ -348,7 +444,7 @@
             const isHinting = nextG && (data.state === 'YELLOW' || data.state === 'LOOKAHEAD');
             if (isHinting) {
                 ui.preGreenHint.className = 'flex items-center gap-2 bg-yellow-900/40 border border-yellow-500 rounded-lg px-2 py-1';
-                ui.preGreenLane.innerText = nextG + ' → 🟢';
+                ui.preGreenLane.innerText = (LANE_LABELS[nextG] || nextG) + ' → 🟢';
             } else {
                 ui.preGreenHint.className = 'hidden';
             }
@@ -361,8 +457,9 @@
             }
             
             // Green tracking
-            if (data.active_green) {
-                ui.activeGreen.innerText = data.active_green;
+            let activeG = data.active_green;
+            if (activeG) {
+                ui.activeGreen.innerText = LANE_LABELS[activeG] || activeG;
                 ui.activeGreen.className = "text-2xl font-bold text-neon-green";
             } else {
                 ui.activeGreen.innerText = "ALL RED";
@@ -396,21 +493,20 @@
                 ui.camStatus.className = "px-2 py-1 bg-red-900 text-red-400 text-xs rounded border border-red-700 animate-pulse";
             }
 
-            // Traffic Lights
-            let activeG = data.active_green;
+            // Traffic Lights (using cloud IDs)
             let isYellow = data.state === "STATE_YELLOW" || data.state === "YELLOW";
             
-            ["North", "South", "East", "West"].forEach(lane => {
-                let prefix = lane.charAt(0).toLowerCase();
-                let r = document.getElementById(`light-${prefix}-r`);
-                let y = document.getElementById(`light-${prefix}-y`);
-                let g = document.getElementById(`light-${prefix}-g`);
+            LANE_IDS.forEach(laneId => {
+                let suffix = LANE_LIGHT_SUFFIX[laneId];
+                let r = document.getElementById(`light-${suffix}-r`);
+                let y = document.getElementById(`light-${suffix}-y`);
+                let g = document.getElementById(`light-${suffix}-g`);
                 
                 r.classList.remove('active');
                 y.classList.remove('active');
                 g.classList.remove('active');
                 
-                if (activeG === lane) {
+                if (activeG === laneId) {
                     if (isYellow) {
                         y.classList.add('active');
                     } else {
@@ -424,20 +520,20 @@
             // Lanes Leaderboard
             let lanesHtml = "";
             if (data.scores) {
-                // Sort by P score desc
                 let sortedLanes = Object.entries(data.scores).sort((a, b) => b[1].P - a[1].P);
                 
                 for (let [lane, sc] of sortedLanes) {
                     let isActive = (lane === activeG);
                     let borderClass = isActive ? "border-green-500 bg-green-900/20" : "border-gray-700 bg-gray-800/50";
                     let titleClass = isActive ? "text-neon-green font-bold" : "text-gray-300";
+                    let label = LANE_LABELS[lane] || lane;
                     
                     let exitWarn = sc.exit > 85 ? `<span class="bg-red-500 text-white px-1 text-xs rounded ml-2 animate-pulse">EXIT JAM</span>` : '';
                     
                     lanesHtml += `
                         <div class="border ${borderClass} rounded-lg p-3">
                             <div class="flex justify-between items-center mb-2">
-                                <div class="${titleClass}">${lane} ${isActive ? '🟢' : ''} ${exitWarn}</div>
+                                <div class="${titleClass}">${label} ${isActive ? '🟢' : ''} ${exitWarn}</div>
                                 <div class="font-mono text-sm text-gray-400">P = <span class="${isActive ? 'text-neon-green' : 'text-white'}">${sc.P.toFixed(0)}</span></div>
                             </div>
                             <div class="grid grid-cols-2 gap-2 text-sm font-mono">
@@ -456,10 +552,10 @@
             // History
             if (data.green_history && data.green_history.length > 0) {
                 let hHtml = "";
-                // Reverse to show newest at top
                 [...data.green_history].reverse().forEach(h => {
+                    let label = LANE_LABELS[h.lane] || h.lane;
                     hHtml += `<tr class="border-b border-gray-800/50">
-                        <td class="py-1 text-gray-300">${h.lane}</td>
+                        <td class="py-1 text-gray-300">${label}</td>
                         <td class="text-gray-400">${h.base}s</td>
                         <td class="text-cyan-400">${h.extensions}</td>
                         <td class="text-green-400">${h.total}s</td>
@@ -483,8 +579,9 @@
             // Math Evaluations
             if (activeG && data.lanes[activeG]) {
                 let actN = data.lanes[activeG].N;
+                let label = LANE_LABELS[activeG] || activeG;
                 let calc = Math.max(20, Math.min(60, actN * 0.6)).toFixed(0);
-                document.getElementById('math-base-eval').innerText = `Active ${activeG}: MAX(20, ${actN.toFixed(0)} × 0.6) = ${calc}s`;
+                document.getElementById('math-base-eval').innerText = `Active ${label}: MAX(20, ${actN.toFixed(0)} × 0.6) = ${calc}s`;
                 let extStatus = (actN > 15) ? (data.extension_count < 1 ? "ELIGIBLE (+8s)" : "DENIED (Max 1 reached)") : "DENIED (N≤15%)";
                 document.getElementById('math-ext-eval').innerText = `Active N: ${actN.toFixed(0)}% → Ext Status: ${extStatus}`;
             } else {
@@ -492,17 +589,18 @@
                 document.getElementById('math-ext-eval').innerText = "Active N: --%";
             }
 
-            // Live Camera Frames
+            // Live Camera Frames (keyed by cloud lane IDs)
             if (data.frames) {
-                if(data.frames.North) document.getElementById('cam-north').src = "data:image/jpeg;base64," + data.frames.North;
-                if(data.frames.South) document.getElementById('cam-south').src = "data:image/jpeg;base64," + data.frames.South;
-                if(data.frames.East) document.getElementById('cam-east').src = "data:image/jpeg;base64," + data.frames.East;
-                if(data.frames.West) document.getElementById('cam-west').src = "data:image/jpeg;base64," + data.frames.West;
+                for (const [laneId, suffix] of Object.entries(LANE_LIGHT_SUFFIX)) {
+                    if (data.frames[laneId]) {
+                        document.getElementById(`cam-${suffix}`).src = "data:image/jpeg;base64," + data.frames[laneId];
+                    }
+                }
                 
                 // Add to Evidence Trail
                 let timestamp = new Date().toLocaleTimeString();
-                let activeCam = activeG ? data.frames[activeG] : (data.frames.North || null); // Default to North if All Red
-                let activeLabel = activeG ? `${activeG} 🟢` : "All Red (North Cam)";
+                let activeCam = activeG ? data.frames[activeG] : (data.frames[LANE_IDS[0]] || null);
+                let activeLabel = activeG ? (LANE_LABELS[activeG] || activeG) + ' 🟢' : "All Red";
                 
                 if(activeCam) {
                     let N = activeG && data.lanes[activeG] ? data.lanes[activeG].N.toFixed(0) : "0";
@@ -524,6 +622,68 @@
                         ui.frameHistoryLog.removeChild(ui.frameHistoryLog.lastChild);
                     }
                 }
+            }
+
+            // ── EVP Simulation Status ─────────────────────────────
+            if (data.sim) {
+                const evpCard = document.getElementById('evp-card');
+                const evpBadge = document.getElementById('evp-status-badge');
+                const evpControls = document.getElementById('evp-controls');
+                const evpDisplay = document.getElementById('evp-sim-display');
+                const evpBtn = document.getElementById('evp-dispatch-btn');
+
+                if (data.sim.active) {
+                    // Simulation running
+                    evpCard.className = 'bg-glass rounded-xl p-3 shadow-lg border border-red-500 evp-active-card';
+                    evpBadge.innerText = '🚨 ACTIVE';
+                    evpBadge.className = 'px-2 py-0.5 bg-red-900 text-red-400 text-xs rounded border border-red-500 evp-active-text';
+                    evpBtn.disabled = true;
+                    evpBtn.innerText = '⏳ SIMULATION IN PROGRESS...';
+                    evpDisplay.className = 'mt-2 space-y-2';
+
+                    const simLaneLabel = LANE_LABELS[data.sim.lane] || data.sim.lane;
+                    document.getElementById('evp-sim-lane').innerText = simLaneLabel;
+                    document.getElementById('evp-sim-dist').innerText = data.sim.distance_m.toFixed(0) + 'm';
+                    document.getElementById('evp-sim-step').innerText = data.sim.step + '/' + data.sim.total_steps;
+
+                    const pct = (data.sim.step / data.sim.total_steps) * 100;
+                    document.getElementById('evp-sim-bar').style.width = pct + '%';
+                } else {
+                    // Idle
+                    evpCard.className = 'bg-glass rounded-xl p-3 shadow-lg border border-gray-800';
+                    evpBadge.innerText = 'STANDBY';
+                    evpBadge.className = 'px-2 py-0.5 bg-gray-800 text-gray-400 text-xs rounded border border-gray-700';
+                    evpBtn.disabled = false;
+                    evpBtn.innerText = '🚨 DISPATCH AMBULANCE';
+                    evpDisplay.className = 'hidden mt-2 space-y-2';
+                }
+            }
+        }
+
+        // ── Ambulance Dispatch Function ───────────────────────────
+        async function dispatchAmbulance() {
+            const lane = document.getElementById('evp-lane-select').value;
+            const btn = document.getElementById('evp-dispatch-btn');
+            btn.disabled = true;
+            btn.innerText = '⏳ Dispatching...';
+
+            try {
+                const res = await fetch('http://localhost:8000/api/simulate/ambulance', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lane: lane, steps: 30 })
+                });
+                const data = await res.json();
+                if (data.status === 'error') {
+                    alert(data.message);
+                    btn.disabled = false;
+                    btn.innerText = '🚨 DISPATCH AMBULANCE';
+                }
+                // If ok, the WebSocket updates will handle the UI from here
+            } catch(e) {
+                alert('Failed to connect to backend. Is the server running?');
+                btn.disabled = false;
+                btn.innerText = '🚨 DISPATCH AMBULANCE';
             }
         }
 

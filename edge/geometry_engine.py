@@ -375,20 +375,40 @@ class NorthernBladesGeometryEngine:
         for det in clean:
             bbox = det["bbox"]
             cls = det["class_id"]
+            polygon = det.get("polygon")
 
-            # Step 1 — anchor
+            # Step 1 — anchor (used to determine which homography zone to apply)
             anchor = self.extract_anchor(bbox)
 
-            # Step 2 — undistort
-            anchor = self.undistort_point(anchor)
-
-            # Step 3 — BEV warp
-            bev_pt = self.apply_bev_warp(anchor)
-            if bev_pt is None:
-                continue
-
-            # Step 4 — inject footprint
-            self.inject_footprint(bev_pt, cls, canvas=direction)
-            projected += 1
+            if polygon is not None and len(polygon) >= 3:
+                # Use true segmentation mask polygon
+                H = self._find_zone(anchor)
+                if H is not None:
+                    pts = np.array(polygon, dtype=np.float32)
+                    
+                    # Undistort all polygon points
+                    if self.camera_matrix is not None and self.dist_coeffs is not None:
+                        pts_reshaped = pts.reshape(-1, 1, 2).astype(np.float64)
+                        pts_undist = cv2.undistortPoints(
+                            pts_reshaped, self.camera_matrix, self.dist_coeffs, P=self.camera_matrix
+                        )
+                        pts = pts_undist.reshape(-1, 2).astype(np.float32)
+                        
+                    # BEV Warp all polygon points
+                    pts_reshaped = pts.reshape(-1, 1, 2).astype(np.float64)
+                    warped = cv2.perspectiveTransform(pts_reshaped, H)
+                    warped_poly = warped.reshape(-1, 2).astype(np.int32)
+                    
+                    # Inject true shape
+                    target = self.canvas_incoming if direction == "incoming" else self.canvas_outgoing
+                    cv2.fillPoly(target, [warped_poly], color=255)
+                    projected += 1
+            else:
+                # Fallback to fixed footprint
+                anchor = self.undistort_point(anchor)
+                bev_pt = self.apply_bev_warp(anchor)
+                if bev_pt is not None:
+                    self.inject_footprint(bev_pt, cls, canvas=direction)
+                    projected += 1
 
         return projected

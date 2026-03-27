@@ -262,7 +262,7 @@ def run_demo(lane_sources, model_path, broker, show_display=True, cycles=5):
                 }
             data = json.dumps(payload).encode("utf-8")
             req = urllib.request.Request(
-                "http://localhost:8000/api/override",
+                "http://localhost:8001/api/override",
                 data=data,
                 headers={"Content-Type": "application/json"},
                 method="POST",
@@ -275,7 +275,7 @@ def run_demo(lane_sources, model_path, broker, show_display=True, cycles=5):
         """Fetch the active green lane from the backend."""
         try:
             import urllib.request
-            raw = urllib.request.urlopen("http://localhost:8000/", timeout=2).read().decode()
+            raw = urllib.request.urlopen("http://localhost:8001/", timeout=2).read().decode()
             state = json.loads(raw)
             return state.get("active_green")
         except Exception:

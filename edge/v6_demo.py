@@ -41,7 +41,7 @@ ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 TEST_DIR = os.path.join(ROOT_DIR, "testimages")
 MODEL_PATH = os.path.join(ROOT_DIR, "dataset", "best.pt")
 ROI_CONFIG = os.path.join(SCRIPT_DIR, "roi_config.json")
-BACKEND_URL = "http://localhost:8000"
+BACKEND_URL = "http://localhost:8001"
 
 LANE_VIDEOS = {
     "North": os.path.join(TEST_DIR, "north.mp4"),

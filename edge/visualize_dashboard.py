@@ -500,11 +500,11 @@ def main():
                 "exit": round(d["exit_zone"]["pct"], 2),
             }
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request("http://localhost:8000/api/override", data=data,
+        req = urllib.request.Request("http://localhost:8001/api/override", data=data,
                                      headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=2)
         time.sleep(0.3)
-        raw = urllib.request.urlopen("http://localhost:8000/", timeout=2).read().decode()
+        raw = urllib.request.urlopen("http://localhost:8001/", timeout=2).read().decode()
         backend_decision = json.loads(raw).get("active_green")
         if backend_decision:
             decision = backend_decision

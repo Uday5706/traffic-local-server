@@ -36,7 +36,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 
 # ── Configuration ─────────────────────────────────────────────────
-BACKEND_URL = "http://localhost:8000/api/box"
+BACKEND_URL = "http://localhost:8001/api/box"
 POLL_INTERVAL = 2        # Seconds between density updates
 BOX_ROI_CONFIG = os.path.join(SCRIPT_DIR, "roi_config.json")
 

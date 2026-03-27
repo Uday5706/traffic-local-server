@@ -10,6 +10,27 @@ engine = TrafficEngine()
 LATEST_FRAMES = {}
 LATEST_LATENCY = {"yolo_ms": 0, "bev_ms": 0, "engine_ms": 0}
 
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in list(self.active_connections):
+            try:
+                await connection.send_json(message)
+            except Exception:
+                self.disconnect(connection)
+
+manager = ConnectionManager()
+
 async def engine_ticker():
     """Background task: ticks the engine state machine every 1 second."""
     while True:
@@ -51,6 +72,13 @@ async def override_telemetry(request: Request):
     """Manual sandbox override (resets state for testing)."""
     payload = await request.json()
     engine.ingest_sandbox(payload)
+    
+    # Broadcast the override event to connected clients
+    await manager.broadcast({
+        "type": "OVERRIDE_EVENT",
+        "data": payload
+    })
+    
     return {"status": "Manual Sandbox Evaluated"}
 
 @app.post("/api/box")
@@ -92,3 +120,17 @@ async def websocket_endpoint(websocket: WebSocket):
             await asyncio.sleep(1)
     except Exception as e:
         print("[WS] Client disconnected")
+
+@app.websocket("/ws/events")
+async def websocket_events(websocket: WebSocket):
+    """Dedicated endpoint for event broadcasting (e.g., overrides)."""
+    await manager.connect(websocket)
+    try:
+        while True:
+            # Keep the connection alive and wait for disconnects
+            await websocket.receive_text()
+    except Exception:
+        pass
+    finally:
+        manager.disconnect(websocket)
+
